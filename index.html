@@ -12,6 +12,8 @@ body{margin:0;background:#111;color:#eee;font-family:Arial,Helvetica,sans-serif;
 #info{color:#888;font-size:13px;padding:6px 10px}
 #lista{margin:0;padding:0;list-style:none}
 #lista li{border-bottom:1px solid #222;overflow:hidden;zoom:1}
+#lista a.loc{float:right;display:block;margin:7px 8px 7px 4px;padding:6px 12px;background:#2e9e5b;color:#fff;
+  font-weight:bold;font-size:14px;border-radius:5px;text-decoration:none}
 #lista a.nom{display:block;overflow:hidden;padding:13px 10px;color:#9db4ff;text-decoration:none;word-wrap:break-word;
   -webkit-touch-callout:none;-webkit-user-select:none;-moz-user-select:none;-ms-user-select:none;user-select:none;
   -webkit-tap-highlight-color:rgba(0,0,0,0)}
@@ -116,7 +118,8 @@ function mostrar(){
     var t = todos[i];
     if (q && t.k.indexOf(q) == -1) continue;
     var enc = encodeURIComponent(t.n);
-    html.push('<li><a class="nom" href="' + esc((LINKS || base) + enc) + '"><span>' + t.c + '</span>' + esc(t.n) + '</a></li>');
+    // botón verde: abre el archivo desde GitHub y lo descifra en el navegador (para 3DS y navegadores viejos)
+    html.push('<li><a class="loc" href="' + esc(base + enc) + '">Local</a><a class="nom" href="' + esc((LINKS || base) + enc) + '"><span>' + t.c + '</span>' + esc(t.n) + '</a></li>');
     n++;
   }
   lista.innerHTML = html.join('');
