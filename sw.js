@@ -26,7 +26,11 @@ self.addEventListener('fetch', e => {
   if (resto.includes('/') || RESERVADOS.includes(resto)) return;
 
   const descargar = url.searchParams.has('descargar');
-  // Imágenes y también al abrir el link directo: se entrega el archivo descifrado puro
+  // Solo imágenes: al cargarlas en <img> o al abrir su link directo.
+  // Videos, audio y otros siguen por 404.html (que los descifra y los reproduce).
+  const ext = resto.includes('.') ? resto.split('.').pop().toLowerCase() : '';
+  const esImagen = /^(jpg|jpeg|png|gif|webp|bmp|svg|ico|avif)$/.test(ext);
+  if (!esImagen && !descargar) return;
   if (req.destination !== 'image' && req.mode !== 'navigate' && !descargar) return;
 
   e.respondWith(descifrar(scope.pathname, resto, descargar).then(r => r || fetch(req)));
