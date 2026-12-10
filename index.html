@@ -49,16 +49,50 @@ function esc(s){
   return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
 }
 
-if (typeof FILES == 'undefined') {
-  info.innerHTML = 'No se encontr&oacute; files.js';
-} else {
+function cargarLista(datos){
+  todos = [];
   for (var c = 0; c < CARPETAS.length; c++) {
-    var arr = FILES[CARPETAS[c]] || [];
+    var arr = datos[CARPETAS[c]] || [];
     for (var i = 0; i < arr.length; i++) todos.push({ n: arr[i], c: CARPETAS[c], k: simple(arr[i]) });
   }
   todos.sort(function (a, b) { return a.k < b.k ? -1 : (a.k > b.k ? 1 : 0); });
   mostrar();
 }
+
+// Si no hay files.js, se pide la lista directamente a GitHub
+function desdeGitHub(){
+  var host = location.hostname, owner, repo;
+  if (!/\.github\.io$/.test(host)) { info.innerHTML = 'No se encontr&oacute; files.js'; return; }
+  owner = host.replace('.github.io', '');
+  var primera = location.pathname.split('/')[1];
+  repo = (primera && primera.indexOf('.') == -1) ? primera : host;
+  var datos = {}, pendientes = CARPETAS.length, fallo = false;
+  info.innerHTML = 'Cargando lista desde GitHub...';
+  for (var c = 0; c < CARPETAS.length; c++) (function (carpeta) {
+    var x;
+    try { x = new XMLHttpRequest(); } catch (e) { info.innerHTML = 'Tu navegador no puede cargar la lista.'; return; }
+    x.open('GET', 'https://api.github.com/repos/' + owner + '/' + repo + '/contents/' + carpeta, true);
+    x.onreadystatechange = function () {
+      if (x.readyState != 4) return;
+      datos[carpeta] = [];
+      if (x.status == 200) {
+        try {
+          var items = JSON.parse(x.responseText);
+          for (var i = 0; i < items.length; i++)
+            if (items[i].type == 'file' && items[i].name.charAt(0) != '.') datos[carpeta].push(items[i].name);
+        } catch (e) {}
+      } else if (x.status != 404) fallo = true;
+      if (--pendientes == 0) {
+        cargarLista(datos);
+        if (fallo && !todos.length) info.innerHTML = 'No se pudo cargar la lista (repositorio privado o l&iacute;mite de GitHub).';
+      }
+    };
+    x.send(null);
+  })(CARPETAS[c]);
+}
+
+if (typeof FILES != 'undefined') cargarLista(FILES);
+else desdeGitHub();
 
 function mostrar(){
   var q = simple(caja.value || ''), html = [], n = 0;

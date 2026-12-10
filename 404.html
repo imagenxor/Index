@@ -131,8 +131,14 @@ function mostrar(d, n){
   v.appendChild(a);
 }
 
-(function(){
-  var f = buscarCarpeta(nombre);
+// Si está en files.js se usa esa carpeta; si no, se prueba images, gif y others en orden
+var encontrado = buscarCarpeta(nombre);
+var intentos = [];
+if (encontrado) intentos.push(encontrado);
+else if (nombre) for (var ci = 0; ci < CARPETAS.length; ci++) intentos.push({ c: CARPETAS[ci], n: nombre });
+
+function intentar(){
+  var f = intentos.shift();
   if (!f) { mensaje('Archivo no encontrado.'); return; }
   var x;
   try { x = new XMLHttpRequest(); } catch (e) { mensaje('Tu navegador no puede abrir este archivo.'); return; }
@@ -146,7 +152,8 @@ function mostrar(d, n){
 
   x.onreadystatechange = function(){
     if (x.readyState != 4) return;
-    if (x.status != 200) { mensaje('No se pudo cargar el archivo (' + x.status + ').'); return; }
+    if (x.status == 404 && intentos.length) { intentar(); return; }
+    if (x.status != 200) { mensaje(x.status == 404 ? 'Archivo no encontrado.' : 'No se pudo cargar el archivo (' + x.status + ').'); return; }
     var d, i, k = llave(), kl = k.length;
     if (binario) {
       d = new Uint8Array(x.response);
@@ -159,7 +166,8 @@ function mostrar(d, n){
     mostrar(d, f.n);
   };
   x.send(null);
-})();
+}
+intentar();
 </script>
 </body>
 </html>
