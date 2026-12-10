@@ -31,6 +31,8 @@ body{margin:0;background:#111;color:#eee;font-family:Arial,Helvetica,sans-serif;
 
 <script type="text/javascript">
 var CARPETAS = ['images', 'gif', 'others'];
+// Links que se abren y se copian (tu Worker de Cloudflare). Déjalo en '' para usar el de GitHub.
+var LINKS = 'https://index.laflarian2.workers.dev/';
 var lista = document.getElementById('lista');
 var info = document.getElementById('info');
 var caja = document.getElementById('q');
@@ -66,29 +68,43 @@ function desdeGitHub(){
   owner = host.replace('.github.io', '');
   var primera = location.pathname.split('/')[1];
   repo = (primera && primera.indexOf('.') == -1) ? primera : host;
-  var datos = {}, pendientes = CARPETAS.length, fallo = false;
+  // La lista se guarda 30 minutos en el teléfono para gastar menos consultas a GitHub
+  var claveCache = 'lista:' + owner + '/' + repo, guardado = null;
+  try { guardado = JSON.parse(localStorage.getItem(claveCache) || 'null'); } catch (e) {}
+  if (guardado && (new Date().getTime() - guardado.t) < 30 * 60 * 1000) { cargarLista(guardado.d); return; }
+
   info.innerHTML = 'Cargando lista desde GitHub...';
-  for (var c = 0; c < CARPETAS.length; c++) (function (carpeta) {
-    var x;
-    try { x = new XMLHttpRequest(); } catch (e) { info.innerHTML = 'Tu navegador no puede cargar la lista.'; return; }
-    x.open('GET', 'https://api.github.com/repos/' + owner + '/' + repo + '/contents/' + carpeta, true);
-    x.onreadystatechange = function () {
-      if (x.readyState != 4) return;
-      datos[carpeta] = [];
-      if (x.status == 200) {
-        try {
-          var items = JSON.parse(x.responseText);
-          for (var i = 0; i < items.length; i++)
-            if (items[i].type == 'file' && items[i].name.charAt(0) != '.') datos[carpeta].push(items[i].name);
-        } catch (e) {}
-      } else if (x.status != 404) fallo = true;
-      if (--pendientes == 0) {
-        cargarLista(datos);
-        if (fallo && !todos.length) info.innerHTML = 'No se pudo cargar la lista (repositorio privado o l&iacute;mite de GitHub).';
-      }
-    };
-    x.send(null);
-  })(CARPETAS[c]);
+  var ramas = ['HEAD', 'main', 'master'];
+  pedirArbol();
+  function pedirArbol(){
+  var x;
+  try { x = new XMLHttpRequest(); } catch (e) { info.innerHTML = 'Tu navegador no puede cargar la lista.'; return; }
+  // UNA sola consulta trae todas las carpetas
+  x.open('GET', 'https://api.github.com/repos/' + owner + '/' + repo + '/git/trees/' + ramas.shift() + '?recursive=1', true);
+  x.onreadystatechange = function () {
+    if (x.readyState != 4) return;
+    if ((x.status == 404 || x.status == 422 || x.status == 409) && ramas.length) { pedirArbol(); return; }
+    if (x.status == 200) {
+      var datos = {}, c, i, p, partes;
+      for (c = 0; c < CARPETAS.length; c++) datos[CARPETAS[c]] = [];
+      try {
+        var arbol = JSON.parse(x.responseText).tree || [];
+        for (i = 0; i < arbol.length; i++) {
+          if (arbol[i].type != 'blob') continue;
+          partes = arbol[i].path.split('/');
+          if (partes.length == 2 && datos[partes[0]] && partes[1].charAt(0) != '.') datos[partes[0]].push(partes[1]);
+        }
+      } catch (e) {}
+      try { localStorage.setItem(claveCache, JSON.stringify({ t: new Date().getTime(), d: datos })); } catch (e) {}
+      cargarLista(datos);
+    } else if (guardado) {
+      cargarLista(guardado.d);  // si GitHub falla, se usa la última lista guardada
+    } else {
+      info.innerHTML = 'GitHub no dio la lista ahora (l&iacute;mite por hora). Intenta m&aacute;s tarde.';
+    }
+  };
+  x.send(null);
+  }
 }
 
 if (typeof FILES != 'undefined') cargarLista(FILES);
@@ -99,7 +115,7 @@ function mostrar(){
   for (var i = 0; i < todos.length; i++) {
     var t = todos[i];
     if (q && t.k.indexOf(q) == -1) continue;
-    html.push('<li><a href="' + esc(base + encodeURIComponent(t.n)) + '"><span>' + t.c + '</span>' + esc(t.n) + '</a></li>');
+    html.push('<li><a href="' + esc((LINKS || base) + encodeURIComponent(t.n)) + '"><span>' + t.c + '</span>' + esc(t.n) + '</a></li>');
     n++;
   }
   lista.innerHTML = html.join('');
