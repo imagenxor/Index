@@ -11,6 +11,8 @@ body{margin:0;background:#111;color:#eee;font-family:Arial,Helvetica,sans-serif;
 #vista img,#vista video{max-width:100%;height:auto;display:block;margin:0 auto}
 #vista audio{width:90%;margin:30px auto;display:block}
 #msg{padding:40px 15px;color:#999}
+#aviso{position:fixed;left:50%;bottom:30px;width:180px;margin-left:-90px;background:#4fd1a5;color:#000;
+  text-align:center;padding:10px 0;font-weight:bold;display:none;border-radius:6px}
 .boton{display:inline-block;margin:15px;padding:10px 16px;background:#4fd1a5;color:#000;text-decoration:none;font-weight:bold;border-radius:6px}
 </style>
 <script type="text/javascript" src="files.js" charset="utf-8"></script>
@@ -18,6 +20,7 @@ body{margin:0;background:#111;color:#eee;font-family:Arial,Helvetica,sans-serif;
 <body>
 <div id="barra"><a id="volver" href="./">&larr; Lista</a> &nbsp; <span id="nombre"></span></div>
 <div id="vista"><div id="msg">Cargando...</div></div>
+<div id="aviso">Link copiado</div>
 
 <script type="text/javascript">
 // LLAVE FIJA: debe ser exactamente la misma que en la herramienta XOR
@@ -111,6 +114,7 @@ function mostrar(d, n){
   if (tipo.indexOf('image/') == 0) {
     el = document.createElement('img');
     el.alt = n;
+    pulsarParaCopiar(el);
   } else if (tipo.indexOf('video/') == 0) {
     el = document.createElement('video');
     if (!el.canPlayType) el = null; else { el.controls = true; el.setAttribute('playsinline', ''); }
@@ -167,7 +171,82 @@ function intentar(){
   };
   x.send(null);
 }
-intentar();
+
+/* ---- link limpio de esta página ---- */
+var limpio = location.href.split('#')[0].split('?')[0];
+var extN = nombre.indexOf('.') > -1 ? nombre.substring(nombre.lastIndexOf('.') + 1).toLowerCase() : '';
+var esImagen = /^(jpg|jpeg|png|gif|webp|bmp|svg|ico|avif)$/.test(extN);
+
+/* ---- copiar (para navegadores sin service worker) ---- */
+var tAviso;
+function avisar(){
+  var a = document.getElementById('aviso');
+  a.style.display = 'block';
+  clearTimeout(tAviso);
+  tAviso = setTimeout(function(){ a.style.display = 'none'; }, 1500);
+}
+function copiar(txt){
+  var ta = document.createElement('textarea'), ok = false;
+  ta.value = txt; ta.setAttribute('readonly', '');
+  ta.style.position = 'absolute'; ta.style.left = '-9999px'; ta.style.fontSize = '12pt';
+  document.body.appendChild(ta); ta.select();
+  try { ta.setSelectionRange(0, txt.length); } catch (e) {}
+  try { ok = document.execCommand('copy'); } catch (e) {}
+  document.body.removeChild(ta);
+  if (!ok) { try { ok = window.clipboardData && window.clipboardData.setData('Text', txt); } catch (e) {} }
+  if (ok) avisar(); else window.prompt('Copia el link:', txt);
+}
+function pulsarParaCopiar(el){
+  var t = null, listo = false;
+  el.style.webkitTouchCallout = 'none';
+  function on(ev, fn){ if (el.addEventListener) el.addEventListener(ev, fn, false); else el.attachEvent('on' + ev, fn); }
+  on('touchstart', function(){ listo = false; clearTimeout(t); t = setTimeout(function(){ listo = true; }, 550); });
+  on('touchmove', function(){ clearTimeout(t); });
+  on('touchend', function(e){ clearTimeout(t); if (listo) { listo = false; copiar(limpio); if (e.preventDefault) e.preventDefault(); } });
+  on('contextmenu', function(e){ if (e.preventDefault) e.preventDefault(); e.returnValue = false; if (!listo) copiar(limpio); return false; });
+}
+
+/* ---- mostrar la imagen desde su link limpio (vía sw.js) ---- */
+function conSW(){
+  var v = document.getElementById('vista');
+  v.innerHTML = '';
+  var img = document.createElement('img'), cargo = false;
+  img.alt = nombre;
+  img.onload = function(){ cargo = true; };
+  img.onerror = function(){ if (!cargo) { mensaje('Cargando...'); intentar(); } };
+  img.src = limpio;
+  v.appendChild(img);
+  var a = document.createElement('a');
+  a.className = 'boton'; a.href = limpio + '?descargar'; a.setAttribute('download', nombre);
+  a.appendChild(document.createTextNode('Descargar'));
+  a.onclick = function(){
+    if (!window.fetch) return true;
+    fetch(limpio + '?descargar').then(function(r){ return r.blob(); }).then(function(b){
+      var t = document.createElement('a');
+      t.href = URL.createObjectURL(b); t.setAttribute('download', nombre);
+      document.body.appendChild(t); t.click(); document.body.removeChild(t);
+    }, function(){ location.href = limpio + '?descargar'; });
+    return false;
+  };
+  v.appendChild(a);
+}
+
+var sw = null;
+try { if ('serviceWorker' in navigator && window.isSecureContext !== false) sw = navigator.serviceWorker; } catch (e) {}
+
+if (sw && esImagen && intentos.length) {
+  var hecho = false;
+  var seguir = function(ok){ if (hecho) return; hecho = true; if (ok) conSW(); else intentar(); };
+  if (sw.controller) seguir(true);
+  else {
+    sw.addEventListener('controllerchange', function(){ seguir(true); });
+    setTimeout(function(){ seguir(false); }, 4000);
+  }
+  sw.register(base + 'sw.js').then(null, function(){ seguir(false); });
+} else {
+  if (sw) { try { sw.register(base + 'sw.js'); } catch (e) {} }
+  intentar();
+}
 </script>
 </body>
 </html>
