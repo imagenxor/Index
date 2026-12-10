@@ -26,8 +26,8 @@ self.addEventListener('fetch', e => {
   if (resto.includes('/') || RESERVADOS.includes(resto)) return;
 
   const descargar = url.searchParams.has('descargar');
-  // Solo imágenes (o descargas explícitas); las páginas siguen usando 404.html
-  if (req.destination !== 'image' && !descargar) return;
+  // Imágenes y también al abrir el link directo: se entrega el archivo descifrado puro
+  if (req.destination !== 'image' && req.mode !== 'navigate' && !descargar) return;
 
   e.respondWith(descifrar(scope.pathname, resto, descargar).then(r => r || fetch(req)));
 });

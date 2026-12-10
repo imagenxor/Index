@@ -3,30 +3,24 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Cargando...</title>
+<title></title>
 <style type="text/css">
-body{margin:0;background:#111;color:#eee;font-family:Arial,Helvetica,sans-serif;text-align:center}
-#barra{padding:10px;font-size:14px;color:#999;word-wrap:break-word}
-#barra a{color:#9db4ff}
-#vista img,#vista video{max-width:100%;height:auto;display:block;margin:0 auto}
-#vista audio{width:90%;margin:30px auto;display:block}
-#msg{padding:40px 15px;color:#999}
-#aviso{position:fixed;left:50%;bottom:30px;width:180px;margin-left:-90px;background:#4fd1a5;color:#000;
-  text-align:center;padding:10px 0;font-weight:bold;display:none;border-radius:6px}
-.boton{display:inline-block;margin:15px;padding:10px 16px;background:#4fd1a5;color:#000;text-decoration:none;font-weight:bold;border-radius:6px}
+html,body{margin:0;height:100%;background:#0e0e0e}
+body{text-align:center}
+a{display:block}
+img,video{max-width:100%;max-height:100vh;height:auto;display:block;margin:0 auto}
+audio{width:90%;margin:40px auto;display:block}
+#msg{color:#888;font-family:Arial,sans-serif;padding:40px 10px}
 </style>
 <script type="text/javascript" src="files.js" charset="utf-8"></script>
 </head>
 <body>
-<div id="barra"><a id="volver" href="./">&larr; Lista</a> &nbsp; <span id="nombre"></span></div>
-<div id="vista"><div id="msg">Cargando...</div></div>
-<div id="aviso">Link copiado</div>
+<div id="vista"></div>
 
 <script type="text/javascript">
-// LLAVE FIJA: debe ser exactamente la misma que en la herramienta XOR
+// LLAVE FIJA: debe ser exactamente la misma que en la herramienta XOR y en sw.js
 var KEY = '8jXUM2RUsGk2tXDPFU9dIANAVVhob58bmQrdH4Y6';
 var CARPETAS = ['images', 'gif', 'others'];
-
 var MIME = {
   jpg:'image/jpeg', jpeg:'image/jpeg', png:'image/png', gif:'image/gif', webp:'image/webp', bmp:'image/bmp',
   svg:'image/svg+xml', ico:'image/x-icon', avif:'image/avif',
@@ -39,17 +33,27 @@ var ruta = location.pathname;
 var base = ruta.substring(0, ruta.lastIndexOf('/') + 1);
 var nombre = ruta.substring(ruta.lastIndexOf('/') + 1);
 try { nombre = decodeURIComponent(nombre); } catch (e) {}
+var limpio = location.href.split('#')[0].split('?')[0];
+var extN = nombre.indexOf('.') > -1 ? nombre.substring(nombre.lastIndexOf('.') + 1).toLowerCase() : '';
+var esImagen = /^(jpg|jpeg|png|gif|webp|bmp|svg|ico|avif)$/.test(extN);
+document.title = nombre;
 
-document.getElementById('volver').href = base;
-document.getElementById('nombre').appendChild(document.createTextNode(nombre));
-document.title = nombre || 'No encontrado';
-
+var vista = document.getElementById('vista');
 function mensaje(t){
-  var v = document.getElementById('vista');
-  v.innerHTML = '';
+  vista.innerHTML = '';
   var d = document.createElement('div'); d.id = 'msg';
   d.appendChild(document.createTextNode(t));
-  v.appendChild(d);
+  vista.appendChild(d);
+}
+
+// la imagen va dentro de un link a su dirección limpia
+// (en el celular, mantener pulsado -> "Copiar dirección del enlace")
+function envolver(el){
+  var a = document.createElement('a');
+  a.href = limpio;
+  a.onclick = function(){ return false; };
+  a.appendChild(el);
+  return a;
 }
 
 function buscarCarpeta(n){
@@ -76,10 +80,10 @@ var B64 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
 function base64(d){
   var i, s = [], n = d.length;
   if (window.btoa) {
-    var partes = [], trozo = 8192;
-    for (i = 0; i < n; i += trozo) {
+    var partes = [];
+    for (i = 0; i < n; i += 8192) {
       var sub = [];
-      for (var j = i; j < i + trozo && j < n; j++) sub.push(String.fromCharCode(d[j]));
+      for (var j = i; j < i + 8192 && j < n; j++) sub.push(String.fromCharCode(d[j]));
       partes.push(sub.join(''));
     }
     return window.btoa(partes.join(''));
@@ -104,37 +108,23 @@ function crearUrl(d, tipo){
 }
 
 function mostrar(d, n){
-  var ext = n.indexOf('.') > -1 ? n.substring(n.lastIndexOf('.') + 1).toLowerCase() : '';
-  var tipo = MIME[ext] || 'application/octet-stream';
-  var url = crearUrl(d, tipo);
-  var v = document.getElementById('vista');
-  v.innerHTML = '';
-  var el = null;
-
-  if (tipo.indexOf('image/') == 0) {
-    el = document.createElement('img');
-    el.alt = n;
-  } else if (tipo.indexOf('video/') == 0) {
+  var tipo = MIME[extN] || 'application/octet-stream';
+  var url = crearUrl(d, tipo), el = null;
+  vista.innerHTML = '';
+  if (tipo.indexOf('image/') == 0) { el = document.createElement('img'); el.alt = n; }
+  else if (tipo.indexOf('video/') == 0) {
     el = document.createElement('video');
     if (!el.canPlayType) el = null; else { el.controls = true; el.setAttribute('playsinline', ''); }
   } else if (tipo.indexOf('audio/') == 0) {
     el = document.createElement('audio');
     if (!el.canPlayType) el = null; else el.controls = true;
   }
-  if (el) { el.src = url; v.appendChild(el.tagName == 'IMG' ? envolver(el) : el); }
-  else {
-    var m = document.createElement('div'); m.id = 'msg';
-    m.appendChild(document.createTextNode('Este archivo no se puede mostrar aquí.'));
-    v.appendChild(m);
-  }
-
-  var a = document.createElement('a');
-  a.className = 'boton'; a.href = url; a.setAttribute('download', n);
-  a.appendChild(document.createTextNode('Descargar'));
-  v.appendChild(a);
+  if (!el) { location.replace(url); return; }  // otros tipos: se abren directo
+  el.src = url;
+  vista.appendChild(el.tagName == 'IMG' ? envolver(el) : el);
 }
 
-// Si está en files.js se usa esa carpeta; si no, se prueba images, gif y others en orden
+// Si está en files.js se usa esa carpeta; si no, se prueba images, gif y others
 var encontrado = buscarCarpeta(nombre);
 var intentos = [];
 if (encontrado) intentos.push(encontrado);
@@ -142,25 +132,22 @@ else if (nombre) for (var ci = 0; ci < CARPETAS.length; ci++) intentos.push({ c:
 
 function intentar(){
   var f = intentos.shift();
-  if (!f) { mensaje('Archivo no encontrado.'); return; }
+  if (!f) { mensaje('404'); return; }
   var x;
   try { x = new XMLHttpRequest(); } catch (e) { mensaje('Tu navegador no puede abrir este archivo.'); return; }
   x.open('GET', base + f.c + '/' + encodeURIComponent(f.n), true);
-
   var binario = false;
   if (typeof Uint8Array != 'undefined' && typeof ArrayBuffer != 'undefined') {
     try { x.responseType = 'arraybuffer'; binario = (x.responseType == 'arraybuffer'); } catch (e) {}
   }
   if (!binario && x.overrideMimeType) x.overrideMimeType('text/plain; charset=x-user-defined');
-
   x.onreadystatechange = function(){
     if (x.readyState != 4) return;
     if (x.status == 404 && intentos.length) { intentar(); return; }
-    if (x.status != 200) { mensaje(x.status == 404 ? 'Archivo no encontrado.' : 'No se pudo cargar el archivo (' + x.status + ').'); return; }
+    if (x.status != 200) { mensaje(String(x.status)); return; }
     var d, i, k = llave(), kl = k.length;
-    if (binario) {
-      d = new Uint8Array(x.response);
-    } else {
+    if (binario) d = new Uint8Array(x.response);
+    else {
       var t = x.responseText;
       d = (typeof Uint8Array != 'undefined') ? new Uint8Array(t.length) : [];
       for (i = 0; i < t.length; i++) d[i] = t.charCodeAt(i) & 255;
@@ -171,74 +158,15 @@ function intentar(){
   x.send(null);
 }
 
-/* ---- link limpio de esta página ---- */
-var limpio = location.href.split('#')[0].split('?')[0];
-var extN = nombre.indexOf('.') > -1 ? nombre.substring(nombre.lastIndexOf('.') + 1).toLowerCase() : '';
-var esImagen = /^(jpg|jpeg|png|gif|webp|bmp|svg|ico|avif)$/.test(extN);
-
-/* ---- la imagen va dentro de un link a su dirección limpia,
-        así el menú del celular muestra "Copiar dirección del enlace" ---- */
-function envolver(img){
-  var a = document.createElement('a');
-  a.href = limpio;
-  a.style.display = 'block';
-  a.onclick = function(){ return false; };  // tocarla no recarga la página
-  a.appendChild(img);
-  return a;
-}
-
-/* ---- copiar (para navegadores sin service worker) ---- */
-var tAviso;
-function avisar(){
-  var a = document.getElementById('aviso');
-  a.style.display = 'block';
-  clearTimeout(tAviso);
-  tAviso = setTimeout(function(){ a.style.display = 'none'; }, 1500);
-}
-function copiar(txt){
-  var ta = document.createElement('textarea'), ok = false;
-  ta.value = txt; ta.setAttribute('readonly', '');
-  ta.style.position = 'absolute'; ta.style.left = '-9999px'; ta.style.fontSize = '12pt';
-  document.body.appendChild(ta); ta.select();
-  try { ta.setSelectionRange(0, txt.length); } catch (e) {}
-  try { ok = document.execCommand('copy'); } catch (e) {}
-  document.body.removeChild(ta);
-  if (!ok) { try { ok = window.clipboardData && window.clipboardData.setData('Text', txt); } catch (e) {} }
-  if (ok) avisar(); else window.prompt('Copia el link:', txt);
-}
-function pulsarParaCopiar(el){
-  var t = null, listo = false;
-  el.style.webkitTouchCallout = 'none';
-  function on(ev, fn){ if (el.addEventListener) el.addEventListener(ev, fn, false); else el.attachEvent('on' + ev, fn); }
-  on('touchstart', function(){ listo = false; clearTimeout(t); t = setTimeout(function(){ listo = true; }, 550); });
-  on('touchmove', function(){ clearTimeout(t); });
-  on('touchend', function(e){ clearTimeout(t); if (listo) { listo = false; copiar(limpio); if (e.preventDefault) e.preventDefault(); } });
-  on('contextmenu', function(e){ if (e.preventDefault) e.preventDefault(); e.returnValue = false; if (!listo) copiar(limpio); return false; });
-}
-
-/* ---- mostrar la imagen desde su link limpio (vía sw.js) ---- */
+// Con sw.js la imagen se carga desde su propio link limpio
 function conSW(){
-  var v = document.getElementById('vista');
-  v.innerHTML = '';
+  vista.innerHTML = '';
   var img = document.createElement('img'), cargo = false;
   img.alt = nombre;
   img.onload = function(){ cargo = true; };
-  img.onerror = function(){ if (!cargo) { mensaje('Cargando...'); intentar(); } };
+  img.onerror = function(){ if (!cargo) intentar(); };
   img.src = limpio;
-  v.appendChild(envolver(img));
-  var a = document.createElement('a');
-  a.className = 'boton'; a.href = limpio + '?descargar'; a.setAttribute('download', nombre);
-  a.appendChild(document.createTextNode('Descargar'));
-  a.onclick = function(){
-    if (!window.fetch) return true;
-    fetch(limpio + '?descargar').then(function(r){ return r.blob(); }).then(function(b){
-      var t = document.createElement('a');
-      t.href = URL.createObjectURL(b); t.setAttribute('download', nombre);
-      document.body.appendChild(t); t.click(); document.body.removeChild(t);
-    }, function(){ location.href = limpio + '?descargar'; });
-    return false;
-  };
-  v.appendChild(a);
+  vista.appendChild(envolver(img));
 }
 
 var sw = null;
