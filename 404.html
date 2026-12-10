@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cargando...</title>
+<style type="text/css">
+body{margin:0;background:#111;color:#eee;font-family:Arial,Helvetica,sans-serif;text-align:center}
+#barra{padding:10px;font-size:14px;color:#999;word-wrap:break-word}
+#barra a{color:#9db4ff}
+#vista img,#vista video{max-width:100%;height:auto;display:block;margin:0 auto}
+#vista audio{width:90%;margin:30px auto;display:block}
+#msg{padding:40px 15px;color:#999}
+.boton{display:inline-block;margin:15px;padding:10px 16px;background:#4fd1a5;color:#000;text-decoration:none;font-weight:bold;border-radius:6px}
+</style>
+<script type="text/javascript" src="files.js" charset="utf-8"></script>
+</head>
+<body>
+<div id="barra"><a id="volver" href="./">&larr; Lista</a> &nbsp; <span id="nombre"></span></div>
+<div id="vista"><div id="msg">Cargando...</div></div>
+
+<script type="text/javascript">
+// LLAVE FIJA: debe ser exactamente la misma que en la herramienta XOR
+var KEY = '8jXUM2RUsGk2tXDPFU9dIANAVVhob58bmQrdH4Y6';
+var CARPETAS = ['images', 'gif', 'others'];
+
+var MIME = {
+  jpg:'image/jpeg', jpeg:'image/jpeg', png:'image/png', gif:'image/gif', webp:'image/webp', bmp:'image/bmp',
+  svg:'image/svg+xml', ico:'image/x-icon', avif:'image/avif',
+  mp4:'video/mp4', webm:'video/webm', mov:'video/mp4', m4v:'video/mp4', '3gp':'video/3gpp',
+  mp3:'audio/mpeg', wav:'audio/wav', ogg:'audio/ogg', m4a:'audio/mp4', aac:'audio/aac',
+  pdf:'application/pdf', txt:'text/plain'
+};
+
+var ruta = location.pathname;
+var base = ruta.substring(0, ruta.lastIndexOf('/') + 1);
+var nombre = ruta.substring(ruta.lastIndexOf('/') + 1);
+try { nombre = decodeURIComponent(nombre); } catch (e) {}
+
+document.getElementById('volver').href = base;
+document.getElementById('nombre').appendChild(document.createTextNode(nombre));
+document.title = nombre || 'No encontrado';
+
+function mensaje(t){
+  var v = document.getElementById('vista');
+  v.innerHTML = '';
+  var d = document.createElement('div'); d.id = 'msg';
+  d.appendChild(document.createTextNode(t));
+  v.appendChild(d);
+}
+
+function buscarCarpeta(n){
+  if (typeof FILES == 'undefined' || !n) return null;
+  var c, i, arr, bajo = n.toLowerCase();
+  for (c = 0; c < CARPETAS.length; c++) {
+    arr = FILES[CARPETAS[c]] || [];
+    for (i = 0; i < arr.length; i++) if (arr[i] == n) return { c: CARPETAS[c], n: arr[i] };
+  }
+  for (c = 0; c < CARPETAS.length; c++) {
+    arr = FILES[CARPETAS[c]] || [];
+    for (i = 0; i < arr.length; i++) if (arr[i].toLowerCase() == bajo) return { c: CARPETAS[c], n: arr[i] };
+  }
+  return null;
+}
+
+function llave(){
+  var u = unescape(encodeURIComponent(KEY)), k = [];
+  for (var i = 0; i < u.length; i++) k.push(u.charCodeAt(i));
+  return k;
+}
+
+var B64 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
+function base64(d){
+  var i, s = [], n = d.length;
+  if (window.btoa) {
+    var partes = [], trozo = 8192;
+    for (i = 0; i < n; i += trozo) {
+      var sub = [];
+      for (var j = i; j < i + trozo && j < n; j++) sub.push(String.fromCharCode(d[j]));
+      partes.push(sub.join(''));
+    }
+    return window.btoa(partes.join(''));
+  }
+  for (i = 0; i < n; i += 3) {
+    var a = d[i], b = i + 1 < n ? d[i + 1] : 0, c = i + 2 < n ? d[i + 2] : 0;
+    s.push(B64.charAt(a >> 2), B64.charAt(((a & 3) << 4) | (b >> 4)),
+           i + 1 < n ? B64.charAt(((b & 15) << 2) | (c >> 6)) : '=',
+           i + 2 < n ? B64.charAt(c & 63) : '=');
+  }
+  return s.join('');
+}
+
+function crearUrl(d, tipo){
+  try {
+    if (window.Blob && window.URL && URL.createObjectURL && typeof Uint8Array != 'undefined') {
+      var u8 = (d instanceof Uint8Array) ? d : new Uint8Array(d);
+      return URL.createObjectURL(new Blob([u8], { type: tipo }));
+    }
+  } catch (e) {}
+  return 'data:' + tipo + ';base64,' + base64(d);
+}
+
+function mostrar(d, n){
+  var ext = n.indexOf('.') > -1 ? n.substring(n.lastIndexOf('.') + 1).toLowerCase() : '';
+  var tipo = MIME[ext] || 'application/octet-stream';
+  var url = crearUrl(d, tipo);
+  var v = document.getElementById('vista');
+  v.innerHTML = '';
+  var el = null;
+
+  if (tipo.indexOf('image/') == 0) {
+    el = document.createElement('img');
+    el.alt = n;
+  } else if (tipo.indexOf('video/') == 0) {
+    el = document.createElement('video');
+    if (!el.canPlayType) el = null; else { el.controls = true; el.setAttribute('playsinline', ''); }
+  } else if (tipo.indexOf('audio/') == 0) {
+    el = document.createElement('audio');
+    if (!el.canPlayType) el = null; else el.controls = true;
+  }
+  if (el) { el.src = url; v.appendChild(el); }
+  else {
+    var m = document.createElement('div'); m.id = 'msg';
+    m.appendChild(document.createTextNode('Este archivo no se puede mostrar aquí.'));
+    v.appendChild(m);
+  }
+
+  var a = document.createElement('a');
+  a.className = 'boton'; a.href = url; a.setAttribute('download', n);
+  a.appendChild(document.createTextNode('Descargar'));
+  v.appendChild(a);
+}
+
+(function(){
+  var f = buscarCarpeta(nombre);
+  if (!f) { mensaje('Archivo no encontrado.'); return; }
+  var x;
+  try { x = new XMLHttpRequest(); } catch (e) { mensaje('Tu navegador no puede abrir este archivo.'); return; }
+  x.open('GET', base + f.c + '/' + encodeURIComponent(f.n), true);
+
+  var binario = false;
+  if (typeof Uint8Array != 'undefined' && typeof ArrayBuffer != 'undefined') {
+    try { x.responseType = 'arraybuffer'; binario = (x.responseType == 'arraybuffer'); } catch (e) {}
+  }
+  if (!binario && x.overrideMimeType) x.overrideMimeType('text/plain; charset=x-user-defined');
+
+  x.onreadystatechange = function(){
+    if (x.readyState != 4) return;
+    if (x.status != 200) { mensaje('No se pudo cargar el archivo (' + x.status + ').'); return; }
+    var d, i, k = llave(), kl = k.length;
+    if (binario) {
+      d = new Uint8Array(x.response);
+    } else {
+      var t = x.responseText;
+      d = (typeof Uint8Array != 'undefined') ? new Uint8Array(t.length) : [];
+      for (i = 0; i < t.length; i++) d[i] = t.charCodeAt(i) & 255;
+    }
+    for (i = 0; i < d.length; i++) d[i] = d[i] ^ k[i % kl];
+    mostrar(d, f.n);
+  };
+  x.send(null);
+})();
+</script>
+</body>
+</html>

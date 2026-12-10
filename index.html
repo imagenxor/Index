@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Archivos</title>
+<style type="text/css">
+body{margin:0;background:#111;color:#eee;font-family:Arial,Helvetica,sans-serif;font-size:16px}
+#top{background:#1b1b1b;border-bottom:1px solid #333;padding:10px}
+#q{width:100%;padding:10px;font-size:16px;border:1px solid #444;background:#222;color:#eee;
+  -webkit-box-sizing:border-box;-moz-box-sizing:border-box;box-sizing:border-box}
+#info{color:#888;font-size:13px;padding:6px 10px}
+#lista{margin:0;padding:0;list-style:none}
+#lista li{border-bottom:1px solid #222}
+#lista a{display:block;padding:13px 10px;color:#9db4ff;text-decoration:none;word-wrap:break-word;
+  -webkit-touch-callout:none;-webkit-user-select:none;-moz-user-select:none;-ms-user-select:none;user-select:none;
+  -webkit-tap-highlight-color:rgba(0,0,0,0)}
+#lista a.pulsado{background:#2a3350}
+#lista a span{color:#777;font-size:12px;float:right;margin-left:8px}
+#aviso{position:fixed;left:50%;bottom:30px;width:180px;margin-left:-90px;background:#4fd1a5;color:#000;
+  text-align:center;padding:10px 0;font-weight:bold;display:none;border-radius:6px}
+</style>
+<script type="text/javascript" src="files.js" charset="utf-8"></script>
+</head>
+<body>
+<div id="top"><input id="q" type="text" placeholder="Buscar..." autocomplete="off"></div>
+<div id="info">Cargando...</div>
+<ul id="lista"></ul>
+<div id="aviso">Link copiado</div>
+<noscript><p style="padding:10px">Activa JavaScript para ver la lista.</p></noscript>
+
+<script type="text/javascript">
+var CARPETAS = ['images', 'gif', 'others'];
+var lista = document.getElementById('lista');
+var info = document.getElementById('info');
+var caja = document.getElementById('q');
+var todos = [];
+
+// carpeta base del sitio, ej: https://usuario.github.io/repo/
+var base = location.href.split('#')[0].split('?')[0];
+base = base.substring(0, base.lastIndexOf('/') + 1);
+
+function simple(s){
+  s = s.toLowerCase();
+  return s.replace(/[áàäâ]/g,'a').replace(/[éèëê]/g,'e').replace(/[íìïî]/g,'i')
+          .replace(/[óòöô]/g,'o').replace(/[úùüû]/g,'u').replace(/ñ/g,'n');
+}
+function esc(s){
+  return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+if (typeof FILES == 'undefined') {
+  info.innerHTML = 'No se encontr&oacute; files.js';
+} else {
+  for (var c = 0; c < CARPETAS.length; c++) {
+    var arr = FILES[CARPETAS[c]] || [];
+    for (var i = 0; i < arr.length; i++) todos.push({ n: arr[i], c: CARPETAS[c], k: simple(arr[i]) });
+  }
+  todos.sort(function (a, b) { return a.k < b.k ? -1 : (a.k > b.k ? 1 : 0); });
+  mostrar();
+}
+
+function mostrar(){
+  var q = simple(caja.value || ''), html = [], n = 0;
+  for (var i = 0; i < todos.length; i++) {
+    var t = todos[i];
+    if (q && t.k.indexOf(q) == -1) continue;
+    html.push('<li><a href="' + esc(base + encodeURIComponent(t.n)) + '"><span>' + t.c + '</span>' + esc(t.n) + '</a></li>');
+    n++;
+  }
+  lista.innerHTML = html.join('');
+  info.innerHTML = n + ' de ' + todos.length + ' archivos &middot; mant&eacute;n pulsado para copiar el link';
+}
+
+function on(el, ev, fn){ if (el.addEventListener) el.addEventListener(ev, fn, false); else el.attachEvent('on' + ev, fn); }
+function parar(e){ if (e.preventDefault) e.preventDefault(); e.returnValue = false; return false; }
+function ahora(){ return new Date().getTime(); }
+
+on(caja, 'keyup', mostrar);
+on(caja, 'input', mostrar);
+on(caja, 'change', mostrar);
+
+/* ---- copiar link ---- */
+var tAviso;
+function avisar(){
+  var a = document.getElementById('aviso');
+  a.style.display = 'block';
+  clearTimeout(tAviso);
+  tAviso = setTimeout(function(){ a.style.display = 'none'; }, 1500);
+}
+function copiarViejo(txt){
+  var ta = document.createElement('textarea'), ok = false;
+  ta.value = txt;
+  ta.setAttribute('readonly', '');
+  ta.style.position = 'absolute'; ta.style.left = '-9999px'; ta.style.fontSize = '12pt';
+  document.body.appendChild(ta);
+  ta.select();
+  try { ta.setSelectionRange(0, txt.length); } catch (e) {}
+  try { ok = document.execCommand('copy'); } catch (e) {}
+  document.body.removeChild(ta);
+  return ok;
+}
+function copiar(txt){
+  var plan_b = function(){
+    if (copiarViejo(txt)) { avisar(); return; }
+    try { if (window.clipboardData && window.clipboardData.setData('Text', txt)) { avisar(); return; } } catch (e) {}
+    window.prompt('Copia el link:', txt);
+  };
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    try { navigator.clipboard.writeText(txt).then(avisar, plan_b); return; } catch (e) {}
+  }
+  plan_b();
+}
+
+/* ---- mantener pulsado ---- */
+var pulso = null, bloquearClick = false, ultimoToque = 0;
+function enlace(e){
+  var t = e.target || e.srcElement;
+  while (t && t != lista) { if (t.tagName == 'A') return t; t = t.parentNode; }
+  return null;
+}
+function inicio(e){
+  var a = enlace(e);
+  if (!a) return;
+  cancelar();
+  bloquearClick = false;
+  pulso = { a: a, listo: false };
+  pulso.timer = setTimeout(function(){ if (pulso) { pulso.listo = true; pulso.a.className = 'pulsado'; } }, 550);
+}
+function fin(e){
+  if (!pulso) return;
+  var p = pulso; pulso = null;
+  clearTimeout(p.timer); p.a.className = '';
+  if (p.listo) { bloquearClick = true; copiar(p.a.href); return parar(e); }
+}
+function cancelar(){
+  if (!pulso) return;
+  clearTimeout(pulso.timer); pulso.a.className = ''; pulso = null;
+}
+
+on(lista, 'touchstart', function(e){ ultimoToque = ahora(); inicio(e); });
+on(lista, 'touchend', function(e){ ultimoToque = ahora(); return fin(e); });
+on(lista, 'touchmove', cancelar);
+on(lista, 'touchcancel', function(e){
+  if (pulso && pulso.listo) { var h = pulso.a.href; cancelar(); bloquearClick = true; copiar(h); } else cancelar();
+});
+on(lista, 'mousedown', function(e){ if (ahora() - ultimoToque > 800 && (e.button === 0 || e.button === 1)) inicio(e); });
+on(lista, 'mouseup', function(e){ if (ahora() - ultimoToque > 800) return fin(e); });
+on(lista, 'contextmenu', function(e){
+  var a = enlace(e);
+  if (!a) return;
+  if (ahora() - ultimoToque > 800) { cancelar(); copiar(a.href); }  // clic derecho en PC
+  return parar(e);
+});
+on(lista, 'click', function(e){
+  if (bloquearClick) { bloquearClick = false; return parar(e); }
+});
+</script>
+</body>
+</html>
