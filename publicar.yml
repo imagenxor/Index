@@ -1,0 +1,52 @@
+# Cada vez que subes archivos, esto genera files.js (la lista de images, gif y others)
+# y publica el sitio en GitHub Pages.
+# Requisito: Settings > Pages > Source = "GitHub Actions"
+name: Publicar sitio
+
+on:
+  push:
+    branches: [main, master]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  publicar:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Generar files.js
+        run: |
+          node -e '
+          const fs = require("fs");
+          const out = {};
+          for (const d of ["images", "gif", "others"]) {
+            out[d] = fs.existsSync(d)
+              ? fs.readdirSync(d)
+                  .filter(f => !f.startsWith(".") && fs.statSync(d + "/" + f).isFile())
+                  .sort((a, b) => a.localeCompare(b, "es", { numeric: true, sensitivity: "base" }))
+              : [];
+          }
+          fs.writeFileSync("files.js", "var FILES = " + JSON.stringify(out) + ";\n");
+          console.log(out);
+          '
+
+      - uses: actions/configure-pages@v5
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: .
+
+      - id: deployment
+        uses: actions/deploy-pages@v4
