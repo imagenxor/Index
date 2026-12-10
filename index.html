@@ -11,12 +11,12 @@ body{margin:0;background:#111;color:#eee;font-family:Arial,Helvetica,sans-serif;
   -webkit-box-sizing:border-box;-moz-box-sizing:border-box;box-sizing:border-box}
 #info{color:#888;font-size:13px;padding:6px 10px}
 #lista{margin:0;padding:0;list-style:none}
-#lista li{border-bottom:1px solid #222}
-#lista a{display:block;padding:13px 10px;color:#9db4ff;text-decoration:none;word-wrap:break-word;
+#lista li{border-bottom:1px solid #222;overflow:hidden;zoom:1}
+#lista a.nom{display:block;overflow:hidden;padding:13px 10px;color:#9db4ff;text-decoration:none;word-wrap:break-word;
   -webkit-touch-callout:none;-webkit-user-select:none;-moz-user-select:none;-ms-user-select:none;user-select:none;
   -webkit-tap-highlight-color:rgba(0,0,0,0)}
-#lista a.pulsado{background:#2a3350}
-#lista a span{color:#777;font-size:12px;float:right;margin-left:8px}
+#lista a.nom.pulsado{background:#2a3350}
+#lista a.nom span{color:#777;font-size:12px;float:right;margin-left:8px}
 #aviso{position:fixed;left:50%;bottom:30px;width:180px;margin-left:-90px;background:#4fd1a5;color:#000;
   text-align:center;padding:10px 0;font-weight:bold;display:none;border-radius:6px}
 </style>
@@ -115,7 +115,8 @@ function mostrar(){
   for (var i = 0; i < todos.length; i++) {
     var t = todos[i];
     if (q && t.k.indexOf(q) == -1) continue;
-    html.push('<li><a href="' + esc((LINKS || base) + encodeURIComponent(t.n)) + '"><span>' + t.c + '</span>' + esc(t.n) + '</a></li>');
+    var enc = encodeURIComponent(t.n);
+    html.push('<li><a class="nom" href="' + esc((LINKS || base) + enc) + '"><span>' + t.c + '</span>' + esc(t.n) + '</a></li>');
     n++;
   }
   lista.innerHTML = html.join('');
@@ -163,36 +164,35 @@ function copiar(txt){
 }
 
 /* ---- mantener pulsado ---- */
-var pulso = null, bloquearClick = false, ultimoToque = 0;
+var pulso = null, bloquearHasta = 0, ultimoToque = 0;
 function enlace(e){
   var t = e.target || e.srcElement;
-  while (t && t != lista) { if (t.tagName == 'A') return t; t = t.parentNode; }
+  while (t && t != lista) { if (t.tagName == 'A') return t.className.indexOf('nom') == 0 ? t : null; t = t.parentNode; }
   return null;
 }
 function inicio(e){
   var a = enlace(e);
   if (!a) return;
   cancelar();
-  bloquearClick = false;
   pulso = { a: a, listo: false };
-  pulso.timer = setTimeout(function(){ if (pulso) { pulso.listo = true; pulso.a.className = 'pulsado'; } }, 550);
+  pulso.timer = setTimeout(function(){ if (pulso) { pulso.listo = true; pulso.a.className = 'nom pulsado'; } }, 550);
 }
 function fin(e){
   if (!pulso) return;
   var p = pulso; pulso = null;
-  clearTimeout(p.timer); p.a.className = '';
-  if (p.listo) { bloquearClick = true; copiar(p.a.href); return parar(e); }
+  clearTimeout(p.timer); p.a.className = 'nom';
+  if (p.listo) { bloquearHasta = ahora() + 800; copiar(p.a.href); return parar(e); }
 }
 function cancelar(){
   if (!pulso) return;
-  clearTimeout(pulso.timer); pulso.a.className = ''; pulso = null;
+  clearTimeout(pulso.timer); pulso.a.className = 'nom'; pulso = null;
 }
 
 on(lista, 'touchstart', function(e){ ultimoToque = ahora(); inicio(e); });
 on(lista, 'touchend', function(e){ ultimoToque = ahora(); return fin(e); });
 on(lista, 'touchmove', cancelar);
 on(lista, 'touchcancel', function(e){
-  if (pulso && pulso.listo) { var h = pulso.a.href; cancelar(); bloquearClick = true; copiar(h); } else cancelar();
+  if (pulso && pulso.listo) { var h = pulso.a.href; cancelar(); bloquearHasta = ahora() + 800; copiar(h); } else cancelar();
 });
 on(lista, 'mousedown', function(e){ if (ahora() - ultimoToque > 800 && (e.button === 0 || e.button === 1)) inicio(e); });
 on(lista, 'mouseup', function(e){ if (ahora() - ultimoToque > 800) return fin(e); });
@@ -203,7 +203,7 @@ on(lista, 'contextmenu', function(e){
   return parar(e);
 });
 on(lista, 'click', function(e){
-  if (bloquearClick) { bloquearClick = false; return parar(e); }
+  if (ahora() < bloquearHasta) { bloquearHasta = 0; return parar(e); }
 });
 </script>
 </body>
