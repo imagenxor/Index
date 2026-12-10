@@ -35,7 +35,7 @@ var nombre = ruta.substring(ruta.lastIndexOf('/') + 1);
 try { nombre = decodeURIComponent(nombre); } catch (e) {}
 var limpio = location.href.split('#')[0].split('?')[0];
 // Link que se copia al mantener pulsada la imagen (tu Worker). Déjalo en '' para usar el de GitHub.
-var LINKS = 'https://index.laflarian2.workers.dev/';
+var LINKS = 'https://talla.laflarian2.workers.dev/';
 var linkCopiar = LINKS ? LINKS + encodeURIComponent(nombre) : limpio;
 var extN = nombre.indexOf('.') > -1 ? nombre.substring(nombre.lastIndexOf('.') + 1).toLowerCase() : '';
 var esImagen = /^(jpg|jpeg|png|gif|webp|bmp|svg|ico|avif)$/.test(extN);
