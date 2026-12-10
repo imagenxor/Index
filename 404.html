@@ -114,7 +114,6 @@ function mostrar(d, n){
   if (tipo.indexOf('image/') == 0) {
     el = document.createElement('img');
     el.alt = n;
-    pulsarParaCopiar(el);
   } else if (tipo.indexOf('video/') == 0) {
     el = document.createElement('video');
     if (!el.canPlayType) el = null; else { el.controls = true; el.setAttribute('playsinline', ''); }
@@ -122,7 +121,7 @@ function mostrar(d, n){
     el = document.createElement('audio');
     if (!el.canPlayType) el = null; else el.controls = true;
   }
-  if (el) { el.src = url; v.appendChild(el); }
+  if (el) { el.src = url; v.appendChild(el.tagName == 'IMG' ? envolver(el) : el); }
   else {
     var m = document.createElement('div'); m.id = 'msg';
     m.appendChild(document.createTextNode('Este archivo no se puede mostrar aquí.'));
@@ -177,6 +176,17 @@ var limpio = location.href.split('#')[0].split('?')[0];
 var extN = nombre.indexOf('.') > -1 ? nombre.substring(nombre.lastIndexOf('.') + 1).toLowerCase() : '';
 var esImagen = /^(jpg|jpeg|png|gif|webp|bmp|svg|ico|avif)$/.test(extN);
 
+/* ---- la imagen va dentro de un link a su dirección limpia,
+        así el menú del celular muestra "Copiar dirección del enlace" ---- */
+function envolver(img){
+  var a = document.createElement('a');
+  a.href = limpio;
+  a.style.display = 'block';
+  a.onclick = function(){ return false; };  // tocarla no recarga la página
+  a.appendChild(img);
+  return a;
+}
+
 /* ---- copiar (para navegadores sin service worker) ---- */
 var tAviso;
 function avisar(){
@@ -215,7 +225,7 @@ function conSW(){
   img.onload = function(){ cargo = true; };
   img.onerror = function(){ if (!cargo) { mensaje('Cargando...'); intentar(); } };
   img.src = limpio;
-  v.appendChild(img);
+  v.appendChild(envolver(img));
   var a = document.createElement('a');
   a.className = 'boton'; a.href = limpio + '?descargar'; a.setAttribute('download', nombre);
   a.appendChild(document.createTextNode('Descargar'));
